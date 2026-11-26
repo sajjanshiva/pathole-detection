@@ -1,0 +1,2 @@
+-- Removes ONLY the route sample potholes
+delete from public.potholes where id in ('PW-79C24D', 'PW-A49953', 'PW-2710A3', 'PW-3E32A1', 'PW-46D4E2', 'PW-FA4DC5', 'PW-F67D1C', 'PW-7A8FB5', 'PW-FAA26A', 'PW-1240F2', 'PW-C4C34E', 'PW-8FE65C', 'PW-9E4D46', 'PW-1D2A0C', 'PW-C0FA07', 'PW-2742B0', 'PW-2CF39C', 'PW-613936', 'PW-A95366', 'PW-87A133', 'PW-977C73', 'PW-C3F03F', 'PW-0A760C', 'PW-499C32', 'PW-F2439A');

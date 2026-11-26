@@ -1,0 +1,16 @@
+.env
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+*.pt
+*.onnx
+models/backup/
+uploads/*
+!uploads/.gitkeep
+data/geocode_cache.json
+data/*.tmp
+*.zip
+.DS_Store
+.idea/
+.vscode/

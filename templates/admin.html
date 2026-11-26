@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {% include 'partials/head.html' %}
+  <title>Admin — PotholeWatch</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}" />
+</head>
+<body class="app app-admin">
+{% include 'partials/icons.html' %}
+<a class="skip-link" href="#content">Skip to content</a>
+
+<aside class="sidebar" aria-label="Admin navigation">
+  <a class="brand" href="#overview" data-tab-link="overview">
+    <svg class="brand-mark"><use href="#i-mark"/></svg>
+    <span class="brand-text"><strong>PotholeWatch</strong><small>Admin</small></span>
+  </a>
+  <nav class="side-nav">
+    <a class="nav-item" href="#overview" data-tab-link="overview"><svg class="i"><use href="#i-dashboard"/></svg>Overview</a>
+    <a class="nav-item" href="#manage" data-tab-link="manage"><svg class="i"><use href="#i-wrench"/></svg>Manage potholes</a>
+    <a class="nav-item" href="/" target="_blank" rel="noopener"><svg class="i"><use href="#i-external"/></svg>Public site</a>
+  </nav>
+  <div class="side-foot">
+    <button class="theme-toggle" type="button" data-theme-toggle>
+      <svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg>
+      <span data-theme-label>Light mode</span>
+    </button>
+    <div class="admin-user">
+      <span class="avatar" aria-hidden="true">{{ admin_name[:1]|upper }}</span>
+      <span class="admin-name">{{ admin_name }}</span>
+      <button class="btn-icon" type="button" data-logout aria-label="Log out" title="Log out"><svg class="i"><use href="#i-logout"/></svg></button>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <a class="brand brand-compact" href="#overview" data-tab-link="overview">
+      <svg class="brand-mark"><use href="#i-mark"/></svg><strong>Admin</strong>
+    </a>
+    <button class="btn-icon topbar-theme" type="button" data-theme-toggle aria-label="Switch theme">
+      <svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg>
+    </button>
+    <button class="btn-icon" type="button" data-logout aria-label="Log out"><svg class="i"><use href="#i-logout"/></svg></button>
+  </header>
+
+  <main id="content" tabindex="-1">
+    <section class="page" id="page-overview" data-page="overview" aria-labelledby="h-overview">
+      <div class="page-head">
+        <div>
+          <h1 id="h-overview">Repair overview</h1>
+          <p class="sub">Track reported potholes through to repair.</p>
+        </div>
+        <div class="page-actions">
+          <span class="updated" id="admUpdated"></span>
+          <button class="btn btn-secondary" type="button" id="admRefresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid kpi-grid-4">
+        <div class="card kpi"><span class="kpi-label">Reported</span><span class="kpi-value" id="admReported">0</span><span class="kpi-meta">Waiting for a crew</span></div>
+        <div class="card kpi kpi-progress"><span class="kpi-label">In progress</span><span class="kpi-value" id="admProgress">0</span><span class="kpi-meta">Crew assigned</span></div>
+        <div class="card kpi kpi-good"><span class="kpi-label">Repaired</span><span class="kpi-value" id="admRepaired">0</span><span class="kpi-meta" id="admRepairedMeta">&nbsp;</span></div>
+        <div class="card kpi kpi-severe"><span class="kpi-label">High priority open</span><span class="kpi-value" id="admHigh">0</span><span class="kpi-meta">Fix these first</span></div>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <div class="card-head"><h2>Needs attention</h2><span class="muted small">Open potholes, highest priority first</span></div>
+          <ul class="attention-list" id="attentionList"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Areas by road health</h2></div>
+          <ol class="area-rank" id="admAreas"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="page-manage" data-page="manage" aria-labelledby="h-manage">
+      <div class="page-head">
+        <div>
+          <h1 id="h-manage">Manage potholes</h1>
+          <p class="sub">Change a pothole's status. Marking it repaired needs an after photo.</p>
+        </div>
+      </div>
+      <div class="toolbar" id="manageToolbar"></div>
+      <div class="card card-flush">
+        <div class="table-wrap" id="manageTable"></div>
+      </div>
+      <div class="pager" id="managePager"></div>
+    </section>
+  </main>
+</div>
+
+<nav class="bottom-nav bottom-nav-3" aria-label="Admin navigation">
+  <a href="#overview" data-tab-link="overview"><svg class="i"><use href="#i-dashboard"/></svg><span>Overview</span></a>
+  <a href="#manage" data-tab-link="manage"><svg class="i"><use href="#i-wrench"/></svg><span>Manage</span></a>
+  <a href="/" target="_blank" rel="noopener"><svg class="i"><use href="#i-external"/></svg><span>Public site</span></a>
+</nav>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script type="module" src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>

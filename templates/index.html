@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {% include 'partials/head.html' %}
+  <title>PotholeWatch — Road health for Bengaluru</title>
+  <meta name="description" content="Report potholes with your phone camera, see which areas have the worst roads, and find a safer route." />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}" />
+</head>
+<body class="app">
+{% include 'partials/icons.html' %}
+<a class="skip-link" href="#content">Skip to content</a>
+
+<!-- Sidebar (tablet / desktop) -->
+<aside class="sidebar" aria-label="Main navigation">
+  <a class="brand" href="#dashboard" data-tab-link="dashboard">
+    <svg class="brand-mark"><use href="#i-mark"/></svg>
+    <span class="brand-text"><strong>PotholeWatch</strong><small>Road health monitor</small></span>
+  </a>
+  <nav class="side-nav">
+    <a class="nav-item" href="#dashboard" data-tab-link="dashboard"><svg class="i"><use href="#i-dashboard"/></svg>Dashboard</a>
+    <a class="nav-item" href="#report" data-tab-link="report"><svg class="i"><use href="#i-camera"/></svg>Report pothole</a>
+    <a class="nav-item" href="#reports" data-tab-link="reports"><svg class="i"><use href="#i-list"/></svg>All reports</a>
+    <a class="nav-item" href="#areas" data-tab-link="areas"><svg class="i"><use href="#i-layers"/></svg>Areas</a>
+    <a class="nav-item" href="#map" data-tab-link="map"><svg class="i"><use href="#i-map"/></svg>Map</a>
+    <a class="nav-item" href="#route" data-tab-link="route"><svg class="i"><use href="#i-route"/></svg>Safe route</a>
+    <a class="nav-item" href="#about" data-tab-link="about"><svg class="i"><use href="#i-info"/></svg>About</a>
+  </nav>
+  <div class="side-foot">
+    <button class="theme-toggle" type="button" data-theme-toggle>
+      <svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg>
+      <span data-theme-label>Light mode</span>
+    </button>
+    <div class="system-status" id="systemStatus"><span class="dot"></span><span>Checking system…</span></div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <a class="brand brand-compact" href="#dashboard" data-tab-link="dashboard">
+      <svg class="brand-mark"><use href="#i-mark"/></svg><strong>PotholeWatch</strong>
+    </a>
+    <button class="btn-icon topbar-theme" type="button" data-theme-toggle aria-label="Switch theme">
+      <svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg>
+    </button>
+  </header>
+
+  <main id="content" tabindex="-1">
+
+    <!-- ═════════ DASHBOARD ═════════ -->
+    <section class="page" id="page-dashboard" data-page="dashboard" aria-labelledby="h-dashboard">
+      <div class="page-head">
+        <div>
+          <h1 id="h-dashboard">Road health overview</h1>
+          <p class="sub">Potholes reported by citizens, grouped by area and severity.</p>
+        </div>
+        <div class="page-actions">
+          <span class="updated" id="dashUpdated"></span>
+          <button class="btn btn-secondary" type="button" id="dashRefresh"><svg class="i"><use href="#i-refresh"/></svg>Refresh</button>
+        </div>
+      </div>
+
+      <div class="dash-hero">
+        <div class="card gauge-card">
+          <div class="gauge" id="healthGauge" role="img" aria-label="Overall road health score">
+            <svg viewBox="0 0 200 200" class="gauge-svg" aria-hidden="true">
+              <circle class="gauge-track" cx="100" cy="100" r="84" />
+              <circle class="gauge-value" cx="100" cy="100" r="84" />
+              <path class="gauge-lane" d="M 184 100 A 84 84 0 1 1 100 16" />
+            </svg>
+            <div class="gauge-center">
+              <span class="gauge-num" id="gaugeNum">0</span>
+              <span class="gauge-of">of 100</span>
+            </div>
+          </div>
+          <div class="gauge-text">
+            <h2>Overall road health</h2>
+            <p class="gauge-status" id="gaugeStatus">Loading…</p>
+            <p class="muted small">Average of every monitored area. Repaired potholes don't count against the score.</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="card kpi"><span class="kpi-label">Open potholes</span><span class="kpi-value" id="kpiOpen">0</span><span class="kpi-meta" id="kpiOpenMeta">&nbsp;</span></div>
+          <div class="card kpi kpi-severe"><span class="kpi-label">High priority</span><span class="kpi-value" id="kpiHigh">0</span><span class="kpi-meta">Needs repair first</span></div>
+          <div class="card kpi kpi-good"><span class="kpi-label">Repaired</span><span class="kpi-value" id="kpiRepaired">0</span><span class="kpi-meta" id="kpiRepairedMeta">&nbsp;</span></div>
+          <div class="card kpi"><span class="kpi-label">Areas monitored</span><span class="kpi-value" id="kpiAreas">0</span><span class="kpi-meta" id="kpiConf">&nbsp;</span></div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-head"><h2>Severity of open potholes</h2></div>
+          <div class="bars" id="sevBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Repair progress</h2></div>
+          <div class="bars" id="statusBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Most affected areas</h2><a class="link" href="#areas" data-tab-link="areas">All areas</a></div>
+          <ol class="area-rank" id="topAreas"></ol>
+        </div>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card card-flush">
+          <div class="card-head pad"><h2>Pothole density</h2><a class="link" href="#map" data-tab-link="map">Open map</a></div>
+          <div class="map map-mini" id="dashMap"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Latest reports</h2><a class="link" href="#reports" data-tab-link="reports">All reports</a></div>
+          <ul class="recent-list" id="recentList"></ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Recently repaired</h2><span class="muted small">Before and after photos from repair crews</span></div>
+        <div class="repaired-strip" id="repairedStrip"></div>
+      </div>
+    </section>
+
+    <!-- ═════════ REPORT ═════════ -->
+    <section class="page" id="page-report" data-page="report" aria-labelledby="h-report">
+      <div class="page-head">
+        <div>
+          <h1 id="h-report">Report a pothole</h1>
+          <p class="sub">Take a photo with your camera or upload one. The AI checks it and saves the pothole with its location.</p>
+        </div>
+      </div>
+
+      <div class="seg seg-lg" role="tablist" aria-label="Report method">
+        <button class="seg-btn active" type="button" role="tab" aria-selected="true" data-report-mode="camera"><svg class="i"><use href="#i-camera"/></svg>Camera</button>
+        <button class="seg-btn" type="button" role="tab" aria-selected="false" data-report-mode="upload"><svg class="i"><use href="#i-upload"/></svg>Upload photo</button>
+      </div>
+
+      <!-- Camera -->
+      <div class="report-panel active" id="panel-camera">
+        <div class="report-grid">
+          <div class="report-main">
+            <div class="viewport" id="viewport">
+              <video id="video" playsinline muted autoplay></video>
+              <canvas id="freezeCanvas"></canvas>
+              <div class="viewport-empty" id="camPlaceholder">
+                <svg class="i i-xl"><use href="#i-camera"/></svg>
+                <p>Point the camera at the road surface, about 1–2 m away.</p>
+                <button class="btn btn-primary" type="button" id="camStart"><svg class="i"><use href="#i-play"/></svg>Start camera</button>
+              </div>
+              <div class="scan" aria-hidden="true"><span class="scan-line"></span></div>
+              <div class="flash" id="camFlash" aria-hidden="true"></div>
+              <div class="viewport-tag" id="camTag" hidden></div>
+              <button class="viewport-btn" type="button" id="camFlip" aria-label="Switch between front and back camera" hidden><svg class="i"><use href="#i-flip"/></svg></button>
+              <span class="viewport-live" id="camLive" hidden><span class="dot"></span><span id="camLiveText">Live</span></span>
+            </div>
+
+            <div class="cam-controls">
+              <div class="seg" role="group" aria-label="Scan mode">
+                <button class="seg-btn active" type="button" data-scan-mode="manual"><svg class="i"><use href="#i-camera"/></svg>Manual</button>
+                <button class="seg-btn" type="button" data-scan-mode="auto"><svg class="i"><use href="#i-zap"/></svg>Auto every 3 s</button>
+              </div>
+              <div class="cam-actions" id="liveActions">
+                <button class="btn btn-primary btn-lg" type="button" id="camCapture" disabled><svg class="i"><use href="#i-camera"/></svg>Capture</button>
+                <button class="btn btn-ghost" type="button" id="camStop" disabled><svg class="i"><use href="#i-stop"/></svg>Stop</button>
+              </div>
+              <div class="cam-actions" id="reviewActions" hidden>
+                <button class="btn btn-secondary btn-lg" type="button" id="camRetake">Retake</button>
+                <button class="btn btn-primary btn-lg" type="button" id="camReport"><svg class="i"><use href="#i-check"/></svg>Check and report</button>
+              </div>
+            </div>
+            <p class="hint" id="autoHint" hidden>Auto mode checks a frame every 3 seconds and saves potholes it finds, without a review step.</p>
+          </div>
+
+          <div class="report-side">
+            <div class="card">
+              <div class="card-head"><h2>Your location</h2><span class="chip" id="gpsChip">Not started</span></div>
+              <dl class="facts">
+                <div><dt>Area</dt><dd id="gpsArea">—</dd></div>
+                <div><dt>Region</dt><dd id="gpsRegion">—</dd></div>
+                <div><dt>Coordinates</dt><dd id="gpsCoords" class="num">—</dd></div>
+                <div><dt>Accuracy</dt><dd id="gpsAcc" class="num">—</dd></div>
+              </dl>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>This session</h2></div>
+              <dl class="facts facts-2">
+                <div><dt>Frames checked</dt><dd class="num" id="sessScans">0</dd></div>
+                <div><dt>Potholes found</dt><dd class="num" id="sessFound">0</dd></div>
+                <div><dt>Last confidence</dt><dd class="num" id="sessConf">—</dd></div>
+                <div><dt>Last severity</dt><dd id="sessSev">—</dd></div>
+              </dl>
+            </div>
+            <div class="result" id="cameraResult" hidden></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Saved this session</h2><span class="muted small">Tap a photo for details</span></div>
+          <div class="snap-strip" id="snapStrip"><p class="empty-inline">Potholes you report will appear here.</p></div>
+        </div>
+      </div>
+
+      <!-- Upload -->
+      <div class="report-panel" id="panel-upload">
+        <div class="upload-stack">
+          <!-- 1. Photo -->
+          <div class="card upload-card-photo">
+            <div class="card-head">
+              <div>
+                <h2>1. Upload pothole photo</h2>
+                <span class="muted small">JPG, PNG or WebP, up to 16 MB</span>
+              </div>
+            </div>
+            <label class="dropzone" id="dropzone">
+              <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" />
+              <div class="dropzone-empty" id="dropEmpty">
+                <svg class="i i-xl"><use href="#i-image"/></svg>
+                <p><strong>Drop a pothole photo here</strong> or tap to choose one</p>
+                <p class="muted small">JPG, PNG or WebP, up to 16 MB</p>
+              </div>
+              <div class="dropzone-preview" id="dropPreview" hidden>
+                <img id="uploadImg" alt="Selected photo" />
+                <div class="scan" aria-hidden="true"><span class="scan-line"></span></div>
+              </div>
+            </label>
+          </div>
+
+          <!-- 2. Location Map -->
+          <div class="card upload-card-map">
+            <div class="card-head">
+              <div>
+                <h2>2. Where is this pothole?</h2>
+                <span class="muted small">Search a place, tap the map, or use your GPS to place the pin</span>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" id="pickUseGps">
+                <svg class="i"><use href="#i-locate"/></svg>Use my location
+              </button>
+            </div>
+            <div class="place-search" data-place-search="pick">
+              <div class="input-icon">
+                <svg class="i"><use href="#i-search"/></svg>
+                <input class="input" type="search" placeholder="Search a place, e.g. Silk Board, Mathikere..." autocomplete="off" aria-label="Search a place" />
+              </div>
+              <ul class="place-results" role="listbox" hidden></ul>
+            </div>
+            <div class="map map-pick" id="pickMap"></div>
+            <div class="pick-foot">
+              <p class="pick-label" id="pickLabel">Search, tap the map, or use your location. Drag the pin to the exact spot.</p>
+            </div>
+          </div>
+
+          <!-- 3. Actions & Result -->
+          <div class="upload-actions">
+            <button class="btn btn-ghost" type="button" id="uploadClear" hidden>Choose another photo</button>
+            <button class="btn btn-primary btn-lg" type="button" id="uploadAnalyze" disabled>
+              <svg class="i"><use href="#i-check"/></svg>Check and report
+            </button>
+          </div>
+          <div class="result" id="uploadResult" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ ALL REPORTS ═════════ -->
+    <section class="page" id="page-reports" data-page="reports" aria-labelledby="h-reports">
+      <div class="page-head">
+        <div>
+          <h1 id="h-reports">All reports</h1>
+          <p class="sub">Every pothole in the system. Reports within 10 m of each other count as one pothole.</p>
+        </div>
+      </div>
+      <div class="toolbar" id="reportsToolbar"></div>
+      <div class="card card-flush">
+        <div class="table-wrap" id="reportsTable"></div>
+      </div>
+      <div class="pager" id="reportsPager"></div>
+    </section>
+
+    <!-- ═════════ AREAS ═════════ -->
+    <section class="page" id="page-areas" data-page="areas" aria-labelledby="h-areas">
+      <div class="page-head">
+        <div>
+          <h1 id="h-areas">Areas</h1>
+          <p class="sub">Compare road condition across areas. Open an area to see its potholes.</p>
+        </div>
+      </div>
+      <div class="area-summary" id="areaSummary"></div>
+      <div class="toolbar">
+        <div class="input-icon grow">
+          <svg class="i"><use href="#i-search"/></svg>
+          <input class="input" type="search" id="areaSearch" placeholder="Search areas" aria-label="Search areas" />
+        </div>
+        <select class="select" id="areaHealthFilter" aria-label="Filter by road health">
+          <option value="ALL">All road health</option>
+          <option value="Critical">Critical</option>
+          <option value="Fair">Fair</option>
+          <option value="Good">Good</option>
+        </select>
+        <select class="select" id="areaSort" aria-label="Sort areas">
+          <option value="open">Most open potholes</option>
+          <option value="health">Worst road health</option>
+          <option value="severe">Most severe potholes</option>
+          <option value="repaired">Most repaired</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+      <div class="area-grid" id="areaGrid"></div>
+    </section>
+
+    <!-- ═════════ MAP ═════════ -->
+    <section class="page page-map" id="page-map" data-page="map" aria-labelledby="h-map">
+      <h1 id="h-map" class="sr-only">Pothole map</h1>
+      <div class="map-stage">
+        <div class="map map-full" id="fullMap"></div>
+        <div class="map-panel card" id="mapPanel">
+          <div class="map-panel-row">
+            <div class="seg seg-sm" role="group" aria-label="Map layers">
+              <button class="seg-btn active" type="button" data-layer="heat">Heatmap</button>
+              <button class="seg-btn active" type="button" data-layer="pins">Pins</button>
+            </div>
+            <label class="switch"><input type="checkbox" id="showRepaired" checked /><span class="switch-ui"></span>Repaired</label>
+          </div>
+          <div class="map-panel-row">
+            <button class="btn btn-secondary btn-sm" type="button" id="mapLocate"><svg class="i"><use href="#i-locate"/></svg>Center on me</button>
+            <button class="btn btn-secondary btn-sm" type="button" id="mapFit"><svg class="i"><use href="#i-fit"/></svg>Fit all potholes</button>
+          </div>
+          <div class="legend" id="mapLegend">
+            <span><i class="pin-key pin-High"></i>High priority</span>
+            <span><i class="pin-key pin-Medium"></i>Medium</span>
+            <span><i class="pin-key pin-Low"></i>Low</span>
+            <span><i class="pin-key pin-repaired"></i>Repaired</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ SAFE ROUTE ═════════ -->
+    <section class="page" id="page-route" data-page="route" aria-labelledby="h-route">
+      <div class="page-head">
+        <div>
+          <h1 id="h-route">Safe route</h1>
+          <p class="sub">Compare the fastest route with routes that avoid reported potholes.</p>
+        </div>
+      </div>
+      <div class="route-layout">
+        <div class="route-panel">
+          <div class="card route-form">
+            <div class="route-field">
+              <span class="route-marker route-marker-start" aria-hidden="true"></span>
+              <div class="place-search" data-place-search="start">
+                <input class="input" type="search" placeholder="Start: search a place" autocomplete="off" aria-label="Start point" />
+                <ul class="place-results" role="listbox" hidden></ul>
+              </div>
+              <button class="btn-icon" type="button" data-pick="start" aria-label="Pick start point on the map" title="Pick on map"><svg class="i"><use href="#i-pin"/></svg></button>
+            </div>
+            <div class="route-field">
+              <span class="route-marker route-marker-end" aria-hidden="true"></span>
+              <div class="place-search" data-place-search="end">
+                <input class="input" type="search" placeholder="Destination: search a place" autocomplete="off" aria-label="Destination" />
+                <ul class="place-results" role="listbox" hidden></ul>
+              </div>
+              <button class="btn-icon" type="button" data-pick="end" aria-label="Pick destination on the map" title="Pick on map"><svg class="i"><use href="#i-pin"/></svg></button>
+            </div>
+            <div class="route-form-foot">
+              <div class="route-form-tools">
+                <button class="btn btn-ghost btn-sm" type="button" id="routeMyLoc"><svg class="i"><use href="#i-locate"/></svg>From my location</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="routeSwap" aria-label="Swap start and destination"><svg class="i"><use href="#i-swap"/></svg>Swap</button>
+              </div>
+              <button class="btn btn-primary" type="button" id="routeGo" disabled><svg class="i"><use href="#i-route"/></svg>Find routes</button>
+            </div>
+            <p class="hint" id="routeHint">Search for places, or tap the pin button and then tap the map.</p>
+          </div>
+          <div id="routeResults"></div>
+        </div>
+        <div class="card card-flush route-map-card">
+          <div class="map map-route" id="routeMap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═════════ ABOUT ═════════ -->
+    <section class="page" id="page-about" data-page="about" aria-labelledby="h-about">
+      <div class="about">
+        <header class="about-hero">
+          <h1 id="h-about">How PotholeWatch works</h1>
+          <p class="lead">Citizens photograph potholes. An AI model checks each photo, the system merges repeat reports of the same pothole, and every area gets a road health score that repair crews and commuters can act on.</p>
+        </header>
+
+        <ol class="steps">
+          <li>
+            <h2>Detect</h2>
+            <p>A YOLOv8 model trained on road images finds potholes in a camera frame or uploaded photo. Only detections with at least 25% confidence count.</p>
+          </li>
+          <li>
+            <h2>Grade severity</h2>
+            <p>Severity comes from how much of the photo the largest pothole covers, or how confident the model is.</p>
+            <table class="mini-table">
+              <tr><td><span class="chip sev-Severe">Severe</span></td><td>covers 7% of the frame or more, or confidence 85%+</td></tr>
+              <tr><td><span class="chip sev-Moderate">Moderate</span></td><td>covers 2.5% or more, or confidence 55%+</td></tr>
+              <tr><td><span class="chip sev-Minor">Minor</span></td><td>anything smaller</td></tr>
+            </table>
+          </li>
+          <li>
+            <h2>Merge repeat reports</h2>
+            <p>A report within 10 metres of an open pothole is the same pothole: its report count goes up by one and the first photo is kept. The same phone can add to a pothole's count only once every 10 minutes, so one person can't inflate it.</p>
+          </li>
+          <li>
+            <h2>Set priority</h2>
+            <table class="mini-table">
+              <tr><td><span class="chip prio-High">High</span></td><td>10+ reports, or Severe with 5+ reports</td></tr>
+              <tr><td><span class="chip prio-Medium">Medium</span></td><td>4+ reports, or Moderate with 3+ reports</td></tr>
+              <tr><td><span class="chip prio-Low">Low</span></td><td>everything else</td></tr>
+            </table>
+          </li>
+          <li>
+            <h2>Score each area</h2>
+            <p>Each open pothole adds damage: Severe 2.4, Moderate 1.2, Minor 0.5, multiplied by a small boost for more reports. The area score is 100 ÷ (1 + damage ÷ 140), so it falls gently as damage builds up.</p>
+            <table class="mini-table">
+              <tr><td><span class="chip health-Good">Good</span></td><td>80 to 100</td></tr>
+              <tr><td><span class="chip health-Fair">Fair</span></td><td>50 to 79</td></tr>
+              <tr><td><span class="chip health-Critical">Critical</span></td><td>below 50</td></tr>
+            </table>
+          </li>
+          <li>
+            <h2>Repair and verify</h2>
+            <p>The city admin moves each pothole from Reported to In Progress to Repaired. Marking it repaired needs an after photo, and anyone can compare before and after on the map. Repaired potholes stop counting against the area score.</p>
+          </li>
+          <li>
+            <h2>Plan a safer trip</h2>
+            <p>The safe route planner asks a free routing service (Valhalla, OpenRouteService, or OSRM) for the fastest route and for routes that steer around open potholes. It suggests a detour only when the fastest route has a Severe or High-priority pothole or poor road health, and never one that takes more than 60% longer. Up to three routes are shown: fastest, balanced and safest.</p>
+          </li>
+        </ol>
+
+        <div class="card about-stack">
+          <h2>Built with</h2>
+          <p>Python and Flask, Ultralytics YOLOv8 and OpenCV, Supabase (PostgreSQL) with a local JSON fallback, Leaflet with OpenStreetMap and Esri map tiles, Nominatim place search, and Valhalla / OpenRouteService / OSRM routing.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>PotholeWatch</span>
+    <span class="muted">Map data © OpenStreetMap contributors</span>
+    <a href="/admin" class="footer-admin"><svg class="i"><use href="#i-lock"/></svg>Admin</a>
+  </footer>
+</div>
+
+<!-- Bottom navigation (phones) -->
+<nav class="bottom-nav" aria-label="Main navigation">
+  <a href="#dashboard" data-tab-link="dashboard"><svg class="i"><use href="#i-dashboard"/></svg><span>Home</span></a>
+  <a href="#areas" data-tab-link="areas"><svg class="i"><use href="#i-layers"/></svg><span>Areas</span></a>
+  <a href="#report" data-tab-link="report" class="bn-primary"><span class="bn-fab"><svg class="i"><use href="#i-camera"/></svg></span><span>Report</span></a>
+  <a href="#map" data-tab-link="map"><svg class="i"><use href="#i-map"/></svg><span>Map</span></a>
+  <button type="button" id="moreBtn" aria-haspopup="dialog"><svg class="i"><use href="#i-more"/></svg><span>More</span></button>
+</nav>
+
+<div class="sheet-backdrop" id="moreBackdrop" hidden></div>
+<div class="sheet" id="moreSheet" role="dialog" aria-label="More pages" hidden>
+  <div class="sheet-grip"></div>
+  <a href="#reports" data-tab-link="reports"><svg class="i"><use href="#i-list"/></svg>All reports</a>
+  <a href="#route" data-tab-link="route"><svg class="i"><use href="#i-route"/></svg>Safe route</a>
+  <a href="#about" data-tab-link="about"><svg class="i"><use href="#i-info"/></svg>About</a>
+  <button type="button" data-theme-toggle><svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg><span data-theme-label>Light mode</span></button>
+  <a href="/admin"><svg class="i"><use href="#i-lock"/></svg>Admin login</a>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  {% include 'partials/head.html' %}
+  <title>Admin login — PotholeWatch</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}" />
+</head>
+<body class="login-page">
+{% include 'partials/icons.html' %}
+<button class="btn-icon login-theme" type="button" data-theme-toggle aria-label="Switch theme">
+  <svg class="i i-sun"><use href="#i-sun"/></svg><svg class="i i-moon"><use href="#i-moon"/></svg>
+</button>
+<main class="login-wrap">
+  <form class="card login-card" id="loginForm" novalidate>
+    <svg class="brand-mark brand-mark-lg"><use href="#i-mark"/></svg>
+    <h1>Admin login</h1>
+    <p class="muted">For city staff who update repair status.</p>
+    {% if not login_enabled %}
+    <div class="notice notice-warn"><svg class="i"><use href="#i-alert"/></svg><span>Admin login is turned off. Set <code>ADMIN_PASSWORD</code> in <code>.env</code> and restart the server.</span></div>
+    {% endif %}
+    <label class="field">
+      <span>Username</span>
+      <input class="input" name="username" autocomplete="username" required autofocus />
+    </label>
+    <label class="field">
+      <span>Password</span>
+      <input class="input" name="password" type="password" autocomplete="current-password" required />
+    </label>
+    <p class="form-error" id="loginError" role="alert" hidden></p>
+    <button class="btn btn-primary btn-lg btn-block" type="submit" id="loginBtn">Log in</button>
+    <a class="link back-link" href="/"><svg class="i"><use href="#i-chevron-left"/></svg>Back to PotholeWatch</a>
+  </form>
+</main>
+<script type="module" src="{{ url_for('static', filename='js/login.js') }}"></script>
+</body>
+</html>
